@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PathFinder — Graph Algorithm Visualizer</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --surface2: #1a1a24;
+      --border: rgba(255,255,255,0.08);
+      --border2: rgba(255,255,255,0.14);
+      --accent: #7c3aed;
+      --accent2: #a78bfa;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+      --blue: #3b82f6;
+      --visited: #1e3a5f;
+      --frontier: #2563eb;
+      --wall: #e2e8f0;
+      --text: #f1f0ff;
+      --muted: #8b8aa0;
+      --mono: 'Space Mono', monospace;
+      --sans: 'DM Sans', sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* Background grid texture */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(124,58,237,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(124,58,237,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    header {
+      position: relative;
+      z-index: 1;
+      padding: 1.5rem 2rem 1rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 36px; height: 36px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+
+    h1 {
+      font-family: var(--mono);
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    h1 span {
+      color: var(--accent2);
+    }
+
+    .tagline {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    .header-badges {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      padding: 3px 8px;
+      border-radius: 4px;
+      border: 1px solid var(--border2);
+      color: var(--muted);
+      letter-spacing: 0.05em;
+    }
+
+    main {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      padding: 1.25rem 2rem 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      max-width: 1100px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .tool-group {
+      display: flex;
+      gap: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px;
+    }
+
+    .tool-btn {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 5px 10px;
+      border-radius: 5px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+      letter-spacing: 0.03em;
+    }
+
+    .tool-btn:hover { background: var(--surface2); color: var(--text); }
+
+    .tool-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .algo-select {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border2);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      outline: none;
+      letter-spacing: 0.03em;
+    }
+
+    .run-btn {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 6px 16px;
+      border-radius: 8px;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      transition: all 0.15s;
+    }
+    .run-btn:hover { background: #6d28d9; }
+    .run-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .action-btn {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border2);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s;
+      letter-spacing: 0.03em;
+    }
+    .action-btn:hover { border-color: var(--border2); color: var(--text); background: var(--surface2); }
+
+    .legend {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+      font-size: 0.72rem;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-dot {
+      width: 12px; height: 12px;
+      border-radius: 3px;
+      flex-shrink: 0;
+    }
+
+    .grid-wrap {
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      background: var(--surface);
+      cursor: crosshair;
+      user-select: none;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    canvas {
+      display: block;
+      max-width: 100%;
+    }
+
+    .stats-bar {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      min-height: 28px;
+    }
+
+    .stat-pill {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 12px;
+      color: var(--muted);
+    }
+
+    .stat-pill span {
+      color: var(--accent2);
+      font-weight: 700;
+    }
+
+    .stat-pill.highlight {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .stat-pill.highlight span {
+      color: var(--amber);
+    }
+
+    .no-path {
+      color: var(--red);
+    }
+
+    .algo-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+      margin-top: 0.25rem;
+    }
+
+    .algo-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .algo-card:hover {
+      border-color: var(--border2);
+      background: var(--surface2);
+    }
+
+    .algo-card.selected {
+      border-color: var(--accent);
+      background: rgba(124,58,237,0.08);
+    }
+
+    .algo-card-name {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .algo-card-name .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--accent2);
+      flex-shrink: 0;
+    }
+
+    .algo-card-desc {
+      font-size: 0.72rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .algo-card-tag {
+      margin-top: 8px;
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      letter-spacing: 0.04em;
+    }
+
+    .algo-card.selected .algo-card-tag {
+      background: rgba(124,58,237,0.15);
+      border-color: var(--accent);
+      color: var(--accent2);
+    }
+
+    footer {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      padding: 1rem;
+      font-family: var(--mono);
+      font-size: 0.68rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+    }
+
+    footer a {
+      color: var(--accent2);
+      text-decoration: none;
+    }
+
+    @media (max-width: 600px) {
+      header, main { padding-left: 1rem; padding-right: 1rem; }
+      h1 { font-size: 0.95rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="brand-icon">🗺</div>
+    <div>
+      <h1>Path<span>Finder</span></h1>
+      <div class="tagline">Graph Algorithm Visualizer</div>
+    </div>
+  </div>
+  <div class="header-badges">
+    <span class="badge">DSA PROJECT</span>
+    <span class="badge">DIJKSTRA · A* · BFS · DFS</span>
+    <span class="badge">INTERACTIVE</span>
+  </div>
+</header>
+
+<main>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <div class="tool-group">
+      <button class="tool-btn active" data-mode="wall" onclick="setMode('wall',this)">✏ Wall</button>
+      <button class="tool-btn" data-mode="start" onclick="setMode('start',this)">🟢 Start</button>
+      <button class="tool-btn" data-mode="end" onclick="setMode('end',this)">🔴 End</button>
+      <button class="tool-btn" data-mode="erase" onclick="setMode('erase',this)">🧹 Erase</button>
+    </div>
+    <button class="run-btn" id="run-btn" onclick="runAlgo()">▶ RUN</button>
+    <button class="action-btn" onclick="clearPath()">Clear Path</button>
+    <button class="action-btn" onclick="clearAll()">Reset Grid</button>
+    <button class="action-btn" onclick="randomMaze()">🎲 Random Maze</button>
+  </div>
+
+  <!-- Legend -->
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#22c55e"></div>Start</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div>End</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#e2e8f0"></div>Wall</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#1e3a5f; border:1px solid #3b82f6"></div>Visited</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#2563eb"></div>Frontier</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#f59e0b"></div>Shortest Path</div>
+  </div>
+
+  <!-- Grid -->
+  <div class="grid-wrap" id="grid-wrap">
+    <canvas id="c"></canvas>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-bar" id="stats-bar"></div>
+
+  <!-- Algorithm Cards -->
+  <div class="algo-cards" id="algo-cards">
+    <div class="algo-card selected" data-algo="dijkstra" onclick="selectAlgo('dijkstra',this)">
+      <div class="algo-card-name"><div class="dot"></div>Dijkstra's</div>
+      <div class="algo-card-desc">Explores all nodes by shortest distance. Guaranteed shortest path on weighted graphs.</div>
+      <span class="algo-card-tag">OPTIMAL · WEIGHTED</span>
+    </div>
+    <div class="algo-card" data-algo="astar" onclick="selectAlgo('astar',this)">
+      <div class="algo-card-name"><div class="dot"></div>A* Search</div>
+      <div class="algo-card-desc">Uses Manhattan distance heuristic to guide search toward the goal. Faster than Dijkstra's.</div>
+      <span class="algo-card-tag">OPTIMAL · HEURISTIC</span>
+    </div>
+    <div class="algo-card" data-algo="bfs" onclick="selectAlgo('bfs',this)">
+      <div class="algo-card-name"><div class="dot"></div>BFS</div>
+      <div class="algo-card-desc">Explores level by level using a queue. Guarantees shortest path on unweighted grids.</div>
+      <span class="algo-card-tag">OPTIMAL · UNWEIGHTED</span>
+    </div>
+    <div class="algo-card" data-algo="dfs" onclick="selectAlgo('dfs',this)">
+      <div class="algo-card-name"><div class="dot"></div>DFS</div>
+      <div class="algo-card-desc">Dives deep using a stack. Does NOT guarantee shortest path — great for comparison.</div>
+      <span class="algo-card-tag">NOT OPTIMAL · FAST</span>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  Built with vanilla JS · DSA Portfolio Project ·
+  <a href="https://github.com" target="_blank">GitHub</a>
+</footer>
+
+<script>
+  // ─── Config ─────────────────────────────────────────────────────────────────
+  const COLS = 40, ROWS = 22, CELL = 20;
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  canvas.width = COLS * CELL;
+  canvas.height = ROWS * CELL;
+
+  const C = {
+    bg: '#111118',
+    gridLine: 'rgba(255,255,255,0.04)',
+    wall: '#c7c7d4',
+    start: '#22c55e',
+    end: '#ef4444',
+    visited: '#1e3a5f',
+    frontier: '#2563eb',
+    path: '#f59e0b',
+    path2: '#fcd34d',
+    text: '#fff'
+  };
+
+  // ─── State ───────────────────────────────────────────────────────────────────
+  let grid = [], startN = { r: 10, c: 5 }, endN = { r: 10, c: 35 };
+  let mode = 'wall', drawing = false, running = false, selectedAlgo = 'dijkstra';
+
+  // ─── Grid ────────────────────────────────────────────────────────────────────
+  function initGrid() {
+    grid = [];
+    for (let r = 0; r < ROWS; r++) {
+      grid[r] = [];
+      for (let c = 0; c < COLS; c++)
+        grid[r][c] = { r, c, wall: false, visited: false, path: false, frontier: false };
+    }
+    clearStats();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // Cells
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const n = grid[r][c];
+        const x = c * CELL, y = r * CELL;
+        if (n.wall) ctx.fillStyle = C.wall;
+        else if (n.path) ctx.fillStyle = C.path;
+        else if (n.frontier) ctx.fillStyle = C.frontier;
+        else if (n.visited) ctx.fillStyle = C.visited;
+        else ctx.fillStyle = C.bg;
+        ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
+      }
+    }
+    // Grid lines
+    ctx.strokeStyle = C.gridLine;
+    ctx.lineWidth = 0.5;
+    for (let r = 0; r <= ROWS; r++) {
+      ctx.beginPath(); ctx.moveTo(0, r * CELL); ctx.lineTo(COLS * CELL, r * CELL); ctx.stroke();
+    }
+    for (let c = 0; c <= COLS; c++) {
+      ctx.beginPath(); ctx.moveTo(c * CELL, 0); ctx.lineTo(c * CELL, ROWS * CELL); ctx.stroke();
+    }
+    // Start / End
+    drawSpecial(startN, C.start, 'S');
+    drawSpecial(endN, C.end, 'E');
+  }
+
+  function drawSpecial(n, color, label) {
+    const x = n.c * CELL, y = n.r * CELL;
+    ctx.fillStyle = color;
+    ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
+    ctx.fillStyle = C.text;
+    ctx.font = `bold 11px 'Space Mono', monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x + CELL / 2, y + CELL / 2);
+  }
+
+  // ─── Interaction ─────────────────────────────────────────────────────────────
+  function posFromEvent(e) {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width, scaleY = canvas.height / rect.height;
+    let clientX = e.clientX, clientY = e.clientY;
+    if (e.touches) { clientX = e.touches[0].clientX; clientY = e.touches[0].clientY; }
+    return {
+      r: Math.floor((clientY - rect.top) * scaleY / CELL),
+      c: Math.floor((clientX - rect.left) * scaleX / CELL)
+    };
+  }
+
+  function applyMode(r, c) {
+    if (r < 0 || r >= ROWS || c < 0 || c >= COLS) return;
+    const isStart = r === startN.r && c === startN.c;
+    const isEnd = r === endN.r && c === endN.c;
+    if (mode === 'wall') { if (!isStart && !isEnd) grid[r][c].wall = true; }
+    else if (mode === 'erase') { grid[r][c].wall = false; }
+    else if (mode === 'start') { startN = { r, c }; grid[r][c].wall = false; }
+    else if (mode === 'end') { endN = { r, c }; grid[r][c].wall = false; }
+    draw();
+  }
+
+  canvas.addEventListener('mousedown', e => { drawing = true; const p = posFromEvent(e); applyMode(p.r, p.c); });
+  canvas.addEventListener('mousemove', e => { if (!drawing) return; const p = posFromEvent(e); applyMode(p.r, p.c); });
+  canvas.addEventListener('mouseup', () => drawing = false);
+  canvas.addEventListener('mouseleave', () => drawing = false);
+  canvas.addEventListener('touchstart', e => { e.preventDefault(); drawing = true; const p = posFromEvent(e); applyMode(p.r, p.c); }, { passive: false });
+  canvas.addEventListener('touchmove', e => { e.preventDefault(); if (!drawing) return; const p = posFromEvent(e); applyMode(p.r, p.c); }, { passive: false });
+  canvas.addEventListener('touchend', () => drawing = false);
+
+  function setMode(m, btn) {
+    mode = m;
+    document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  function selectAlgo(algo, card) {
+    selectedAlgo = algo;
+    document.querySelectorAll('.algo-card').forEach(c => c.classList.remove('selected'));
+    card.classList.add('selected');
+  }
+
+  // ─── Grid Controls ───────────────────────────────────────────────────────────
+  function clearPath() {
+    for (let r = 0; r < ROWS; r++)
+      for (let c = 0; c < COLS; c++)
+        grid[r][c].visited = grid[r][c].path = grid[r][c].frontier = false;
+    draw(); clearStats();
+  }
+
+  function clearAll() { initGrid(); draw(); }
+
+  function clearStats() { document.getElementById('stats-bar').innerHTML = ''; }
+
+  function randomMaze() {
+    clearAll();
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const isS = r === startN.r && c === startN.c;
+        const isE = r === endN.r && c === endN.c;
+        if (!isS && !isE && Math.random() < 0.3) grid[r][c].wall = true;
+      }
+    }
+    draw();
+  }
+
+  // ─── Helpers ─────────────────────────────────────────────────────────────────
+  function neighbors(n) {
+    return [[-1,0],[1,0],[0,-1],[0,1]]
+      .map(([dr,dc]) => {
+        const nr = n.r + dr, nc = n.c + dc;
+        return (nr >= 0 && nr < ROWS && nc >= 0 && nc < COLS) ? grid[nr][nc] : null;
+      })
+      .filter(x => x && !x.wall);
+  }
+
+  function key(n) { return n.r + ',' + n.c; }
+  function heuristic(a, b) { return Math.abs(a.r - b.r) + Math.abs(a.c - b.c); }
+  function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+  async function animateVisit(n) {
+    n.frontier = true; draw(); await sleep(10);
+    n.frontier = false; n.visited = true;
+  }
+
+  async function animatePath(path) {
+    for (const n of path) { n.path = true; draw(); await sleep(28); }
+  }
+
+  function buildPath(prev, s, e) {
+    const path = []; let cur = e;
+    while (cur && cur !== s) { path.unshift(cur); cur = prev[key(cur)]; }
+    return path.length ? path : [];
+  }
+
+  // ─── Algorithms ──────────────────────────────────────────────────────────────
+  async function dijkstra(s, e) {
+    const dist = {}, prev = {}, seen = new Set();
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) dist[r+','+c] = Infinity;
+    dist[key(s)] = 0;
+    const pq = [[0, s]];
+    let vc = 0;
+    while (pq.length) {
+      pq.sort((a, b) => a[0] - b[0]);
+      const [d, u] = pq.shift();
+      if (seen.has(u)) continue;
+      seen.add(u);
+      if (u !== s && u !== e) { await animateVisit(u); vc++; }
+      if (u === e) break;
+      for (const v of neighbors(u)) {
+        const nd = d + 1;
+        if (nd < dist[key(v)]) { dist[key(v)] = nd; prev[key(v)] = u; pq.push([nd, v]); }
+      }
+    }
+    return { path: buildPath(prev, s, e), visited: vc };
+  }
+
+  async function astar(s, e) {
+    const g = {}, f = {}, prev = {}, open = new Set([s]);
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) { g[r+','+c] = Infinity; f[r+','+c] = Infinity; }
+    g[key(s)] = 0; f[key(s)] = heuristic(s, e);
+    let vc = 0;
+    while (open.size) {
+      let u = null;
+      for (const n of open) if (!u || f[key(n)] < f[key(u)]) u = n;
+      open.delete(u);
+      if (u !== s && u !== e) { await animateVisit(u); vc++; }
+      if (u === e) break;
+      for (const v of neighbors(u)) {
+        const ng = g[key(u)] + 1;
+        if (ng < g[key(v)]) { g[key(v)] = ng; f[key(v)] = ng + heuristic(v, e); prev[key(v)] = u; open.add(v); }
+      }
+    }
+    return { path: buildPath(prev, s, e), visited: vc };
+  }
+
+  async function bfs(s, e) {
+    const q = [s], seen = new Set([s]), prev = {};
+    let vc = 0;
+    while (q.length) {
+      const u = q.shift();
+      if (u !== s && u !== e) { await animateVisit(u); vc++; }
+      if (u === e) break;
+      for (const v of neighbors(u)) {
+        if (!seen.has(v)) { seen.add(v); prev[key(v)] = u; q.push(v); }
+      }
+    }
+    return { path: buildPath(prev, s, e), visited: vc };
+  }
+
+  async function dfs(s, e) {
+    const stack = [s], seen = new Set([s]), prev = {};
+    let vc = 0;
+    while (stack.length) {
+      const u = stack.pop();
+      if (u !== s && u !== e) { await animateVisit(u); vc++; }
+      if (u === e) break;
+      for (const v of neighbors(u)) {
+        if (!seen.has(v)) { seen.add(v); prev[key(v)] = u; stack.push(v); }
+      }
+    }
+    return { path: buildPath(prev, s, e), visited: vc };
+  }
+
+  // ─── Run ─────────────────────────────────────────────────────────────────────
+  async function runAlgo() {
+    if (running) return;
+    clearPath(); running = true;
+    document.getElementById('run-btn').disabled = true;
+    const s = grid[startN.r][startN.c], e = grid[endN.r][endN.c];
+    let result;
+    if (selectedAlgo === 'dijkstra') result = await dijkstra(s, e);
+    else if (selectedAlgo === 'astar') result = await astar(s, e);
+    else if (selectedAlgo === 'bfs') result = await bfs(s, e);
+    else result = await dfs(s, e);
+    if (result.path.length) {
+      await animatePath(result.path);
+      showStats(selectedAlgo, result.visited, result.path.length);
+    } else {
+      document.getElementById('stats-bar').innerHTML = `<span class="stat-pill no-path">⚠ No path found — try clearing some walls</span>`;
+    }
+    running = false;
+    document.getElementById('run-btn').disabled = false;
+  }
+
+  function showStats(algo, visited, pathLen) {
+    const names = { dijkstra: "Dijkstra's", astar: 'A* Search', bfs: 'BFS', dfs: 'DFS' };
+    const optimal = algo !== 'dfs' ? '✓ Optimal' : '✗ Not Optimal';
+    document.getElementById('stats-bar').innerHTML = `
+      <div class="stat-pill">Algorithm <span>${names[algo]}</span></div>
+      <div class="stat-pill">Nodes explored <span>${visited}</span></div>
+      <div class="stat-pill highlight">Path length <span>${pathLen} steps</span></div>
+      <div class="stat-pill">${optimal}</div>
+    `;
+  }
+
+  // ─── Init ─────────────────────────────────────────────────────────────────────
+  initGrid();
+  draw();
+</script>
+</body>
+</html>
